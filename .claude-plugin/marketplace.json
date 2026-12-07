@@ -1,5 +1,5 @@
 {
-  "name": "usage-statusline",
+  "name": "usage-status",
   "owner": { "name": "forester.craft" },
-  "plugins": [{ "name": "usage-statusline", "source": "./" }]
+  "plugins": [{ "name": "usage-status", "source": "./" }]
 }

@@ -1,5 +1,5 @@
 declare module 'claude-code' {
   interface PluginState {
-    'usage-statusline': { isHidden: boolean }
+    'usage-status': { isHidden: boolean }
   }
 }

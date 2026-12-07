@@ -19,7 +19,7 @@ const TRENNER = ' • '
 const RAND = 4 // Zeichen Sicherheitsabstand zur Fensterbreite
 const WOCHENTAGE = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa']
 
-const isHidden = atom({ plugin: 'usage-statusline', key: 'isHidden' } as const, false)
+const isHidden = atom({ plugin: 'usage-status', key: 'isHidden' } as const, false)
 
 const farbe = (prozent: number) =>
   prozent >= 90 ? FARBE_KRITISCH : prozent >= 70 ? FARBE_WARN : FARBE_OK

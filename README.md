@@ -1,4 +1,4 @@
-# usage-statusline
+# usage-status
 
 Eine Statuszeile für Claude Code, die dir auf einen Blick zeigt, wie viel du schon verbraucht hast:
 
@@ -20,7 +20,7 @@ Ist das Fenster schmal, wird die Zeile stufenweise kürzer (erst ohne Signatur, 
 Im Terminal in Claude Code:
 
 ```
-/plugin install usage-statusline --marketplace marco1501/claude-user-status
+/plugin install usage-status --marketplace marco1501/claude-usage-status
 ```
 
 Claude Code fragt dann `Add marketplace?`. Antworte mit `y` und wähle danach den Bereich (Scope) „user" mit Enter. Danach ist das Plugin aktiv, in neuen Sessions automatisch.
@@ -28,10 +28,10 @@ Claude Code fragt dann `Add marketplace?`. Antworte mit `y` und wähle danach de
 Aus einer normalen Shell geht es auch:
 
 ```
-claude plugin install usage-statusline --marketplace marco1501/claude-user-status
+claude plugin install usage-status --marketplace marco1501/claude-usage-status
 ```
 
-In der Desktop-App: Klick auf das **+** neben dem Eingabefeld, dann **Plugins**, **Add marketplace** mit `marco1501/claude-user-status`, dann **Add plugin**.
+In der Desktop-App: Klick auf das **+** neben dem Eingabefeld, dann **Plugins**, **Add marketplace** mit `marco1501/claude-usage-status`, dann **Add plugin**.
 
 ## Bedienung
 

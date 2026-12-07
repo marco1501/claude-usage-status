@@ -650,6 +650,8 @@ export const register: Register = on => {
             ))}
           </Box>
         )}
+        {/* Leerzeile zwischen offenem Dropdown und der Zeile */}
+        {(istModellOffen || istEinstellungenOffen) && <Text key="dropdown-abstand">{' '}</Text>}
         <Box flexWrap="nowrap">
           {pfeil}
           {stuecke.map((s, i) => {

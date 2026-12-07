@@ -8,7 +8,7 @@ Eine Statuszeile für Claude Code, direkt über dem Eingabefeld. Sie zeigt dir a
 ▸ Modell: Sonnet 5.5 • Kontext: 9 % • 5-Stunden-Limit: 9 % (bis 19:10 Uhr) • Wochenlimit: 27 % (bis Do 22:00 Uhr)   ⚙   made by forester.craft
 ```
 
-Über der Zeile steht eine dezente Trennlinie wie beim Eingabefeld, darunter eine Leerzeile als Schutzraum nach oben. Das `[-]` zum Ausblenden zeichnet Claude Code selbst, es sitzt am rechten Ende der Linie. Die Signatur (oder, wenn sie aus ist, das ⚙) schließt bündig mit dem `[-]` ab.
+Über der Zeile steht eine dezente Trennlinie wie beim Eingabefeld, darunter eine Leerzeile als Schutzraum nach oben. Öffnet sich eine Liste (Modell oder ⚙), steht zwischen ihr und der Zeile ebenfalls eine Leerzeile. Das `[-]` zum Ausblenden zeichnet Claude Code selbst, es sitzt am rechten Ende der Linie. Die Signatur (oder, wenn sie aus ist, das ⚙) schließt bündig mit dem `[-]` ab.
 
 - **Modell**: das aktuell genutzte Modell
 - **Kontext**: wie voll das Kontextfenster der Session ist

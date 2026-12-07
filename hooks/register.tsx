@@ -2,13 +2,14 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 // Statuszeile über dem Eingabefeld: Modell • Kontext • 5-Stunden-Limit • Wochenlimit.
-// Nur die Prozentzahlen (und das Modell) sind farbig (Pastell): grün < 70 %, gelb ab 70 %, rot ab 90 %.
+// Die Prozentzahlen (und das Modell) sind farbig (Pastell): grün < 70 %, gelb ab 70 %, rot ab 90 %.
 //
-// Bedienung (alles per Klick, die Auswahl wird gemerkt):
-//   Modell      Klick klappt eine Liste (Opus, Sonnet, Haiku) nach oben auf
-//   ⚙           Klick klappt Abstand (weit / kompakt) und Sprache (auto / de / en) nach oben auf
-//   ▸ (grün/grau) ganz vorn: minimiert die Zeile auf Modell, 5h und Woche und klappt sie wieder aus
-//   /limits     minimiert oder klappt aus, wie der Klick
+// Bedienung (alles per Klick, die Auswahl wird im Store gemerkt):
+//   ▸ ganz vorn  grün = ausgeklappt, grau = minimiert (Modell, 5h, Woche); Klick schaltet um
+//   Modell       Klick klappt eine Liste (Fable, Opus, Sonnet, Haiku) nach oben auf
+//   ⚙            Klick klappt die Einstellungen nach oben auf:
+//                Sprache, Signatur, Kontext, Reset-Anzeige, Warnung, Farben
+//   /limits      minimiert oder klappt aus, wie der Klick auf ▸
 // Bei schmalem Fenster wird die Zeile stufenweise kürzer, statt umzubrechen.
 
 const FARBE_OK = '#8fd19e'
@@ -22,25 +23,26 @@ const SIGNATUR_VOR = 'made by '
 const SIGNATUR_NAME = 'forester.craft'
 const SIGNATUR_LAENGE = SIGNATUR_VOR.length + SIGNATUR_NAME.length
 const SIGNATUR_LINK = 'https://forestercraft.com' // nur der Name ist der Link
-const WARN_SCHWELLE = 90 // ab diesem Wert kommt einmalig ein Toast
 const TRENNER = ' • '
-const RAND = 4 // Zeichen Sicherheitsabstand zur Fensterbreite
+const RAND = 1 // Zeichen Rand zur Fensterbreite (rechts sitzt ohnehin das [-] von Claude Code)
+
 // Zahnrad: U+2699 mit U+FE0E (flache Textdarstellung). Das Terminal zeichnet es zwei Zellen breit,
 // darum steht im Knopf ein Leerzeichen dahinter: so deckt die Hover-Markierung das ganze Zeichen.
 const ZAHNRAD = '⚙︎'
-const ICONS_LAENGE = 5 // " ⚙ " (Einstellungen) und 2 Luft vor der Signatur
-const PRAEFIX_LAENGE = 3 // " ▸ " ganz vorn: grün = ausgeklappt, grau = eingeklappt
+const ICONS_LAENGE = 5 // " ⚙ " und 2 Luft vor der Signatur
+const PRAEFIX_LAENGE = 3 // "▸" und 2 Abstand ganz vorn
 
-// Knöpfe für den Modellwechsel: Anzeigename, Alias für /model, Erkennung in der Modell-ID
+// Modelle im Menü. alias: was an /model geht. Versionen bei neuen Modellen hier anpassen.
 const MODELLE = [
-  { name: 'Opus', alias: 'opus', muster: /opus/i },
-  { name: 'Sonnet', alias: 'sonnet', muster: /sonnet/i },
-  { name: 'Haiku', alias: 'haiku', muster: /haiku/i },
+  { name: 'Fable', version: '5.2', alias: 'claude-fable-5-2', muster: /fable/i, teuer: true },
+  { name: 'Opus', version: '5.5', alias: 'opus', muster: /opus/i, teuer: false },
+  { name: 'Sonnet', version: '5.5', alias: 'sonnet', muster: /sonnet/i, teuer: false },
+  { name: 'Haiku', version: '5.5', alias: 'haiku', muster: /haiku/i, teuer: false },
 ] as const
 
 type Sprache = 'de' | 'en'
 type SpracheWahl = 'auto' | Sprache
-type Abstand = 'spacious' | 'compact'
+type ResetArt = 'time' | 'countdown'
 
 // Alle sichtbaren Texte an einer Stelle
 const TEXTE = {
@@ -53,15 +55,25 @@ const TEXTE = {
     wocheKurz: 'Woche',
     bis: 'bis',
     uhr: ' Uhr',
+    noch: 'noch',
     keineDaten: 'Limits: noch keine Daten',
     tage: ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'],
     befehl: 'Statuszeile minimieren oder wieder ausklappen',
     minimiert: 'Statuszeile minimiert. Mit /limits wieder ausklappen.',
     ausgeklappt: 'Statuszeile ausgeklappt.',
     warnung: (name: string, prozent: number) => `Achtung: ${name} bei ${prozent} %`,
-    abstandLabel: 'Abstand: ',
-    abstandWerte: { spacious: 'weit', compact: 'kompakt' },
-    spracheLabel: 'Sprache:  ',
+    teuer: 'kostenintensiv',
+    an: 'an',
+    aus: 'aus',
+    labels: {
+      sprache: 'Sprache:',
+      signatur: 'Signatur:',
+      kontext: 'Kontext:',
+      reset: 'Reset:',
+      warnung: 'Warnung:',
+      farben: 'Farben:',
+    },
+    resetWerte: { time: 'Uhrzeit', countdown: 'Countdown' },
   },
   en: {
     modell: 'Model: ',
@@ -72,15 +84,25 @@ const TEXTE = {
     wocheKurz: 'Week',
     bis: 'until',
     uhr: '',
+    noch: 'in',
     keineDaten: 'Limits: no data yet',
     tage: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
     befehl: 'Minimize the usage status line or expand it again',
     minimiert: 'Status line minimized. Expand it again with /limits.',
     ausgeklappt: 'Status line expanded.',
     warnung: (name: string, prozent: number) => `Heads up: ${name} at ${prozent} %`,
-    abstandLabel: 'Spacing: ',
-    abstandWerte: { spacious: 'spacious', compact: 'compact' },
-    spracheLabel: 'Language: ',
+    teuer: 'expensive',
+    an: 'on',
+    aus: 'off',
+    labels: {
+      sprache: 'Language:',
+      signatur: 'Signature:',
+      kontext: 'Context:',
+      reset: 'Reset:',
+      warnung: 'Warning:',
+      farben: 'Colors:',
+    },
+    resetWerte: { time: 'time', countdown: 'countdown' },
   },
 } as const
 
@@ -88,12 +110,16 @@ type Texte = (typeof TEXTE)[Sprache]
 
 // Zustand der Sitzung; gemerkt wird er zusätzlich im Store (siehe session.start)
 const isMinimized = atom({ plugin: 'usage-status', key: 'isMinimized' } as const, false)
-const spacing = atom({ plugin: 'usage-status', key: 'spacing' } as const, 'spacious')
 const lang = atom({ plugin: 'usage-status', key: 'lang' } as const, 'auto')
+const showSignature = atom({ plugin: 'usage-status', key: 'showSignature' } as const, true)
+const showContext = atom({ plugin: 'usage-status', key: 'showContext' } as const, true)
+const resetMode = atom({ plugin: 'usage-status', key: 'resetMode' } as const, 'time')
+const warnAt = atom({ plugin: 'usage-status', key: 'warnAt' } as const, 90)
+const useColors = atom({ plugin: 'usage-status', key: 'useColors' } as const, true)
 const isModelOpen = atom({ plugin: 'usage-status', key: 'isModelOpen' } as const, false)
 const isSettingsOpen = atom({ plugin: 'usage-status', key: 'isSettingsOpen' } as const, false)
 
-const farbe = (prozent: number) =>
+const ampel = (prozent: number) =>
   prozent >= 90 ? FARBE_KRITISCH : prozent >= 70 ? FARBE_WARN : FARBE_OK
 
 const zwei = (n: number) => String(n).padStart(2, '0')
@@ -108,12 +134,26 @@ const modellName = (id: string) => {
 }
 
 // ISO-Zeitstempel -> "14:30" oder (mit Tag) "Do 14:30" / "Thu 14:30"
-const zeit = (iso: string | undefined, mitTag: boolean, tage: readonly string[]) => {
+const uhrzeit = (iso: string | undefined, mitTag: boolean, tage: readonly string[]) => {
   if (!iso) return ''
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return ''
   const uhr = `${zwei(d.getHours())}:${zwei(d.getMinutes())}`
   return mitTag ? `${tage[d.getDay()]} ${uhr}` : uhr
+}
+
+// ISO-Zeitstempel -> Restzeit "1h 46m" oder "2d 15h"
+const restzeit = (iso: string | undefined) => {
+  if (!iso) return ''
+  const ms = new Date(iso).getTime() - Date.now()
+  if (!(ms > 0)) return ''
+  const minuten = Math.round(ms / 60000)
+  const tage = Math.floor(minuten / 1440)
+  const stunden = Math.floor((minuten % 1440) / 60)
+  const rest = minuten % 60
+  if (tage > 0) return `${tage}d ${stunden}h`
+  if (stunden > 0) return `${stunden}h ${rest}m`
+  return `${rest}m`
 }
 
 type Stueck = { text: string; color?: string; modell?: true }
@@ -166,6 +206,16 @@ async function sprache($: EngineInterface, wahl: unknown): Promise<Sprache> {
   return erkannt
 }
 
+type Ansicht = {
+  wahl: SpracheWahl
+  breite: number
+  istMini: boolean
+  zeigeSignatur: boolean
+  zeigeKontext: boolean
+  resetArt: ResetArt
+  farbenAn: boolean
+}
+
 type Zeile = {
   t: Texte
   modellId: string
@@ -174,24 +224,23 @@ type Zeile = {
   luecke: number
 }
 
-// Baut den Inhalt der Verbrauchszeile und wählt die Stufe, die in die Breite passt.
-// reserviert: Zeichen rechts für die Knöpfe (⚙ und –), die vor der Signatur stehen.
-async function zeileBauen(
-  $: EngineInterface,
-  wahl: unknown,
-  breite: number,
-  reserviert: number,
-  istMini: boolean,
-): Promise<Zeile> {
-  const t = TEXTE[await sprache($, wahl)]
+// Baut den Inhalt der Zeile und wählt die Stufe, die in die Breite passt.
+async function zeileBauen($: EngineInterface, a: Ansicht): Promise<Zeile> {
+  const t = TEXTE[await sprache($, a.wahl)]
   const nutzung = await $.session.usage()
   const modellId = (await $.session.model()) ?? ''
   const fuenfStunden = nutzung.rateLimits.find(r => r.kind === 'five_hour')
   const woche = nutzung.rateLimits.find(r => r.kind === 'seven_day')
   const kontext = nutzung.context.percent
 
+  // Farben aus: alles im Grau der Beschriftungen
+  const farbe = (prozent: number) => (a.farbenAn ? ampel(prozent) : FARBE_TEXT)
   // Das Modell trägt die Farbe des 5-Stunden-Limits
-  const modellFarbe = fuenfStunden ? farbe(fuenfStunden.percentUsed) : FARBE_OK
+  const modellFarbe = fuenfStunden
+    ? farbe(fuenfStunden.percentUsed)
+    : a.farbenAn
+      ? FARBE_OK
+      : FARBE_TEXT
 
   const bauen = (stufe: Stufe): Stueck[] => {
     const abschnitte: Stueck[][] = []
@@ -203,7 +252,7 @@ async function zeileBauen(
       ])
     }
 
-    if (stufe.kontext && typeof kontext === 'number') {
+    if (stufe.kontext && a.zeigeKontext && typeof kontext === 'number') {
       abschnitte.push([
         { text: t.kontext },
         { text: `${Math.round(kontext)} %`, color: farbe(kontext) },
@@ -216,11 +265,18 @@ async function zeileBauen(
     ]
     for (const f of fenster) {
       if (!f.limit) continue
-      const reset = stufe.reset ? zeit(f.limit.resetsAt, f.mitTag, t.tage) : ''
+      let reset = ''
+      if (stufe.reset && a.resetArt === 'countdown') {
+        const rest = restzeit(f.limit.resetsAt)
+        reset = rest ? ` (${t.noch} ${rest})` : ''
+      } else if (stufe.reset) {
+        const zeit = uhrzeit(f.limit.resetsAt, f.mitTag, t.tage)
+        reset = zeit ? ` (${t.bis} ${zeit}${stufe.uhr ? t.uhr : ''})` : ''
+      }
       abschnitte.push([
         { text: `${f.name}: ` },
         { text: `${Math.round(f.limit.percentUsed)} %`, color: farbe(f.limit.percentUsed) },
-        ...(reset ? [{ text: ` (${t.bis} ${reset}${stufe.uhr ? t.uhr : ''})` }] : []),
+        ...(reset ? [{ text: reset }] : []),
       ])
     }
 
@@ -229,29 +285,33 @@ async function zeileBauen(
     }
 
     const stuecke: Stueck[] = []
-    abschnitte.forEach((a, i) => {
+    abschnitte.forEach((abschnitt, i) => {
       if (i > 0) stuecke.push({ text: TRENNER, color: FARBE_SIGNATUR })
-      stuecke.push(...a)
+      stuecke.push(...abschnitt)
     })
     return stuecke
   }
 
-  if (istMini) {
+  if (a.istMini) {
     return { t, modellId, stuecke: bauen(MINI_STUFE), mitSignatur: false, luecke: 0 }
   }
 
-  const platz = Math.max(20, breite - RAND - reserviert)
+  const platz = Math.max(20, a.breite - RAND - ICONS_LAENGE - PRAEFIX_LAENGE)
   let stuecke: Stueck[] = []
   let mitSignatur = false
   for (const stufe of STUFEN) {
+    if (stufe.signatur && !a.zeigeSignatur) continue
     stuecke = bauen(stufe)
     mitSignatur = stufe.signatur
     const bedarf = laenge(stuecke) + (stufe.signatur ? 2 + SIGNATUR_LAENGE : 0)
     if (bedarf <= platz) break
   }
 
-  // Signatur ganz rechts: Lücke aus Leerzeichen, in derselben Zeile
-  const luecke = mitSignatur ? Math.max(2, platz - laenge(stuecke) - SIGNATUR_LAENGE) : 0
+  // Lücke aus Leerzeichen bis zum rechten Rand: mit Signatur steht sie ganz rechts,
+  // ohne Signatur rückt das Zahnrad an ihre Stelle (die 2 Zeichen Luft davor entfallen dann)
+  const luecke = mitSignatur
+    ? Math.max(2, platz - laenge(stuecke) - SIGNATUR_LAENGE)
+    : Math.max(1, platz - laenge(stuecke) + 2)
 
   return { t, modellId, stuecke, mitSignatur, luecke }
 }
@@ -261,12 +321,13 @@ async function zeileBauen(
 // Nach dem Reset gilt ein neuer Zeitpunkt, dann darf wieder gewarnt werden.
 const gewarnt = new Set<string>()
 
-async function warnen($: EngineInterface, t: Texte) {
+async function warnen($: EngineInterface, t: Texte, schwelle: number) {
+  if (!schwelle) return
   const nutzung = await $.session.usage()
 
   for (const limit of nutzung.rateLimits) {
     if (limit.kind !== 'five_hour' && limit.kind !== 'seven_day') continue
-    if (limit.percentUsed < WARN_SCHWELLE) continue
+    if (limit.percentUsed < schwelle) continue
 
     const fenster = limit.resetsAt ?? 'ohne-reset'
     const schluessel = `${limit.kind}@${fenster}`
@@ -288,15 +349,25 @@ export const register: Register = on => {
     const mini = await $.store.get('minimiert')
     if (typeof mini === 'boolean') await update($, isMinimized, () => mini)
 
-    const abstand = await $.store.get('abstand')
-    if (abstand === 'spacious' || abstand === 'compact') {
-      await update($, spacing, () => abstand)
+    const wahl = await $.store.get('sprache')
+    if (wahl === 'auto' || wahl === 'de' || wahl === 'en') await update($, lang, () => wahl)
+
+    const signatur = await $.store.get('signatur')
+    if (typeof signatur === 'boolean') await update($, showSignature, () => signatur)
+
+    const kontext = await $.store.get('kontext')
+    if (typeof kontext === 'boolean') await update($, showContext, () => kontext)
+
+    const reset = await $.store.get('reset')
+    if (reset === 'time' || reset === 'countdown') await update($, resetMode, () => reset)
+
+    const schwelle = await $.store.get('warnung')
+    if (schwelle === 0 || schwelle === 80 || schwelle === 90 || schwelle === 95) {
+      await update($, warnAt, () => schwelle)
     }
 
-    const wahl = await $.store.get('sprache')
-    if (wahl === 'auto' || wahl === 'de' || wahl === 'en') {
-      await update($, lang, () => wahl)
-    }
+    const farben = await $.store.get('farben')
+    if (typeof farben === 'boolean') await update($, useColors, () => farben)
 
     const t = TEXTE[await sprache($, await read($, lang))]
     await $.command.register({ name: 'limits', description: t.befehl })
@@ -304,7 +375,7 @@ export const register: Register = on => {
     return next(e)
   })
 
-  // /limits: minimieren oder wieder ausklappen, wie der Klick auf – und ▸
+  // /limits: minimieren oder wieder ausklappen, wie der Klick auf ▸
   on('command.run', { command: 'limits' }, async $ => {
     const t = TEXTE[await sprache($, await read($, lang))]
     const war = await read($, isMinimized)
@@ -316,13 +387,12 @@ export const register: Register = on => {
 
   // Nach jeder Antwort prüfen, ob ein Limit die Schwelle erreicht hat (die Warnung kommt nur einmal)
   on('turn.complete', async ($, e, next) => {
-    await warnen($, TEXTE[await sprache($, await read($, lang))])
+    await warnen($, TEXTE[await sprache($, await read($, lang))], await read($, warnAt))
 
     return next(e)
   })
 
-  // Die Zeile über dem Eingabefeld.
-  // Mit Leerzeile ganz oben (zwischen Arbeitsanzeige und Zeile) bei Abstand "weit", sonst ohne.
+  // Die Zeile über dem Eingabefeld
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     if (e.props.hasSurvey) {
       return next(e)
@@ -330,46 +400,52 @@ export const register: Register = on => {
 
     const { Box, Text, Link, Button } = $.ui.resolve(e)
     const istMini = await read($, isMinimized)
-    const abstand = await read($, spacing)
     const wahl = await read($, lang)
+    const zeigeSignatur = await read($, showSignature)
+    const zeigeKontext = await read($, showContext)
+    const resetArt = await read($, resetMode)
+    const schwelle = await read($, warnAt)
+    const farbenAn = await read($, useColors)
     const istModellOffen = await read($, isModelOpen)
     const istEinstellungenOffen = await read($, isSettingsOpen)
-    const zeile = await zeileBauen($, wahl, e.props.bodyColumns, ICONS_LAENGE + PRAEFIX_LAENGE, istMini)
-    const { t, modellId, stuecke, mitSignatur, luecke } = zeile
-    const oben = abstand === 'compact' ? 0 : 1
+    const breite = e.props.bodyColumns
 
-    // Spalte, in der das ⚙ beginnt: hinter den Stücken (und der Lücke bis zur Signatur)
-    const iconSpalte = PRAEFIX_LAENGE + laenge(stuecke) + (mitSignatur ? luecke : 0)
-    // Breite der breitesten Einstellungszeile, damit die Liste nicht über den Rand ragt
-    const listenBreite = Math.max(
-      t.abstandLabel.length +
-        (['spacious', 'compact'] as const).reduce((n, w) => n + t.abstandWerte[w].length + 2, 0) +
-        2,
-      t.spracheLabel.length + (['auto', 'de', 'en'] as const).reduce((n, w) => n + w.length + 2, 0) + 2,
-    )
-    const einstellungenEinzug = Math.max(
-      0,
-      Math.min(iconSpalte, e.props.bodyColumns - listenBreite - RAND),
+    const { t, modellId, stuecke, mitSignatur, luecke } = await zeileBauen($, {
+      wahl,
+      breite,
+      istMini,
+      zeigeSignatur,
+      zeigeKontext,
+      resetArt,
+      farbenAn,
+    })
+    const gruen = farbenAn ? FARBE_OK : FARBE_TEXT
+
+    // Pfeil ganz vorn: grün = ausgeklappt, grau = minimiert; Klick schaltet um
+    const pfeil = (
+      <Box key="pfeil" flexShrink={0}>
+        <Button
+          key="minimieren"
+          label="▸"
+          plain
+          onPress={async () => {
+            await update($, isMinimized, () => !istMini)
+            await update($, isModelOpen, () => false)
+            await update($, isSettingsOpen, () => false)
+            await $.store.set('minimiert', !istMini)
+          }}
+        >
+          <Text color={istMini ? FARBE_TEXT : gruen}>▸</Text>
+        </Button>
+        <Text>{'  '}</Text>
+      </Box>
     )
 
-    // Minimiert: ▸ Modell • 5h • Woche; Klick auf ▸ klappt wieder aus
+    // Minimiert: ▸ Modell • 5h • Woche
     if (istMini) {
       return (
-        <Box flexWrap="nowrap" paddingTop={oben}>
-          <Box key="auf" flexShrink={0}>
-            <Button
-              key="ausklappen"
-              label="▸"
-              plain
-              onPress={async () => {
-                await update($, isMinimized, () => false)
-                await $.store.set('minimiert', false)
-              }}
-            >
-              <Text color={FARBE_TEXT}>▸</Text>
-            </Button>
-            <Text>{'  '}</Text>
-          </Box>
+        <Box flexWrap="nowrap">
+          {pfeil}
           {stuecke.map((s, i) => (
             <Box key={`m${i}`} flexShrink={0}>
               <Text color={s.color ?? FARBE_TEXT} bold={s.text === TRENNER}>
@@ -381,96 +457,150 @@ export const register: Register = on => {
       )
     }
 
+    // Einstellungen: je Zeile eine Beschriftung und die Werte zum Anklicken
+    type Wert = { schluessel: string; text: string; istAktiv: boolean; setzen: () => Promise<void> }
+    const einstellungen: { id: string; label: string; werte: Wert[] }[] = [
+      {
+        id: 'sprache',
+        label: t.labels.sprache,
+        werte: (['auto', 'de', 'en'] as const).map(w => ({
+          schluessel: w,
+          text: w,
+          istAktiv: wahl === w,
+          setzen: async () => {
+            await update($, lang, () => w)
+            await $.store.set('sprache', w)
+          },
+        })),
+      },
+      {
+        id: 'signatur',
+        label: t.labels.signatur,
+        werte: ([true, false] as const).map(w => ({
+          schluessel: w ? 'an' : 'aus',
+          text: w ? t.an : t.aus,
+          istAktiv: zeigeSignatur === w,
+          setzen: async () => {
+            await update($, showSignature, () => w)
+            await $.store.set('signatur', w)
+          },
+        })),
+      },
+      {
+        id: 'kontext',
+        label: t.labels.kontext,
+        werte: ([true, false] as const).map(w => ({
+          schluessel: w ? 'an' : 'aus',
+          text: w ? t.an : t.aus,
+          istAktiv: zeigeKontext === w,
+          setzen: async () => {
+            await update($, showContext, () => w)
+            await $.store.set('kontext', w)
+          },
+        })),
+      },
+      {
+        id: 'reset',
+        label: t.labels.reset,
+        werte: (['time', 'countdown'] as const).map(w => ({
+          schluessel: w,
+          text: t.resetWerte[w],
+          istAktiv: resetArt === w,
+          setzen: async () => {
+            await update($, resetMode, () => w)
+            await $.store.set('reset', w)
+          },
+        })),
+      },
+      {
+        id: 'warnung',
+        label: t.labels.warnung,
+        werte: ([0, 80, 90, 95] as const).map(w => ({
+          schluessel: String(w),
+          text: w ? `${w} %` : t.aus,
+          istAktiv: schwelle === w,
+          setzen: async () => {
+            await update($, warnAt, () => w)
+            await $.store.set('warnung', w)
+          },
+        })),
+      },
+      {
+        id: 'farben',
+        label: t.labels.farben,
+        werte: ([true, false] as const).map(w => ({
+          schluessel: w ? 'an' : 'aus',
+          text: w ? t.an : t.aus,
+          istAktiv: farbenAn === w,
+          setzen: async () => {
+            await update($, useColors, () => w)
+            await $.store.set('farben', w)
+          },
+        })),
+      },
+    ]
+    const labelBreite = Math.max(...einstellungen.map(z => z.label.length)) + 1
+    const listenBreite = Math.max(
+      ...einstellungen.map(
+        z => labelBreite + z.werte.reduce((n, w) => n + w.text.length + 2, 0) + 2,
+      ),
+    )
+
+    // Spalte, in der das ⚙ beginnt; die Einstellungen klappen bündig darüber auf
+    const iconSpalte = PRAEFIX_LAENGE + laenge(stuecke) + luecke
+    const einstellungenEinzug = Math.max(0, Math.min(iconSpalte, breite - listenBreite - RAND))
+
     return (
-      <Box flexDirection="column" paddingTop={oben}>
+      <Box flexDirection="column">
         {istModellOffen &&
           MODELLE.map(m => {
             const istAktiv = m.muster.test(modellId)
+            const text = `${m.name} ${m.version}${m.teuer ? ` (${t.teuer})` : ''}`
 
             return (
-              <Box key={m.alias} marginLeft={PRAEFIX_LAENGE + t.modell.length}>
+              <Box key={m.name} marginLeft={PRAEFIX_LAENGE + t.modell.length}>
                 {/* plain: ohne Klammern; das gewählte Modell im Grün der Zeile, die anderen grau */}
                 <Button
-                  key={`modell-${m.alias}`}
-                  label={m.name}
+                  key={`modell-${m.name}`}
+                  label={text}
                   plain
                   onPress={async () => {
                     await update($, isModelOpen, () => false)
+                    // Nicht abwarten: /model läuft erst, wenn die Session frei ist.
+                    // Mitten in einer Antwort würde der Klick sonst sein Zeitlimit (10 s) reißen.
                     if (!istAktiv) {
-                      await $.command.run({ command: 'model', args: m.alias })
+                      void $.command.run({ command: 'model', args: m.alias }).catch(() => {})
                     }
                   }}
                 >
-                  <Text color={istAktiv ? FARBE_OK : FARBE_TEXT}>
-                    {istAktiv ? `● ${m.name}` : m.name}
+                  <Text color={istAktiv ? gruen : FARBE_TEXT} bold={istAktiv && !farbenAn}>
+                    {istAktiv ? `● ${text}` : text}
                   </Text>
                 </Button>
               </Box>
             )
           })}
         {istEinstellungenOffen && (
-          <Box key="abstand-zeile" flexDirection="column" marginLeft={einstellungenEinzug}>
-            <Box flexShrink={0}>
-              <Text color={FARBE_TEXT}>{t.abstandLabel}</Text>
-              {(['spacious', 'compact'] as const).map(wert => (
-                <Box key={wert} flexShrink={0}>
-                  <Button
-                    key={`abstand-${wert}`}
-                    label={t.abstandWerte[wert]}
-                    plain
-                    onPress={async () => {
-                      await update($, spacing, () => wert)
-                      await $.store.set('abstand', wert)
-                    }}
-                  >
-                    <Text color={abstand === wert ? FARBE_OK : FARBE_TEXT}>
-                      {abstand === wert ? `● ${t.abstandWerte[wert]}` : t.abstandWerte[wert]}
-                    </Text>
-                  </Button>
-                  <Text>{'  '}</Text>
-                </Box>
-              ))}
-            </Box>
-            <Box flexShrink={0}>
-              <Text color={FARBE_TEXT}>{t.spracheLabel}</Text>
-              {(['auto', 'de', 'en'] as const).map(wert => (
-                <Box key={wert} flexShrink={0}>
-                  <Button
-                    key={`sprache-${wert}`}
-                    label={wert}
-                    plain
-                    onPress={async () => {
-                      await update($, lang, () => wert)
-                      await $.store.set('sprache', wert)
-                    }}
-                  >
-                    <Text color={wahl === wert ? FARBE_OK : FARBE_TEXT}>
-                      {wahl === wert ? `● ${wert}` : wert}
-                    </Text>
-                  </Button>
-                  <Text>{'  '}</Text>
-                </Box>
-              ))}
-            </Box>
+          <Box key="einstellungen" flexDirection="column" marginLeft={einstellungenEinzug}>
+            {einstellungen.map(zeile => (
+              <Box key={zeile.id} flexShrink={0}>
+                <Text color={FARBE_TEXT}>{zeile.label.padEnd(labelBreite)}</Text>
+                {zeile.werte.map(w => (
+                  <Box key={w.schluessel} flexShrink={0}>
+                    <Button key={`${zeile.id}-${w.schluessel}`} label={w.text} plain onPress={w.setzen}>
+                      <Text color={w.istAktiv ? gruen : FARBE_TEXT} bold={w.istAktiv && !farbenAn}>
+                        {w.istAktiv ? `● ${w.text}` : w.text}
+                      </Text>
+                    </Button>
+                    <Text>{'  '}</Text>
+                  </Box>
+                ))}
+              </Box>
+            ))}
           </Box>
         )}
         <Box flexWrap="nowrap">
-          <Box key="einklappen" flexShrink={0}>
-            <Button
-              key="minimieren"
-              label="▸"
-              plain
-              onPress={async () => {
-                await update($, isMinimized, () => true)
-                await update($, isModelOpen, () => false)
-                await update($, isSettingsOpen, () => false)
-                await $.store.set('minimiert', true)
-              }}
-            >
-              <Text color={FARBE_OK}>▸</Text>
-            </Button>
-            <Text>{'  '}</Text>
-          </Box>
+          {pfeil}
           {stuecke.map((s, i) => {
             if (s.modell) {
               return (
@@ -498,7 +628,7 @@ export const register: Register = on => {
               </Box>
             )
           })}
-          {mitSignatur && (
+          {luecke > 0 && (
             <Box key="luecke" flexShrink={0}>
               <Text>{' '.repeat(luecke)}</Text>
             </Box>
@@ -516,7 +646,7 @@ export const register: Register = on => {
             >
               <Text color={FARBE_TEXT}>{`${ZAHNRAD} `}</Text>
             </Button>
-            <Text>{'  '}</Text>
+            {mitSignatur && <Text>{'  '}</Text>}
           </Box>
           {mitSignatur && (
             <Box key="signatur" flexShrink={0}>
@@ -531,19 +661,11 @@ export const register: Register = on => {
     )
   })
 
-  // Unter dem Eingabefeld: bei "weit" eine einzelne leere Zeile, bei "kompakt" gar nichts.
+  // Unter dem Eingabefeld: immer eine einzelne leere Zeile.
   // Kein next(e): sonst zeichnet dort eine andere Statuszeile (etwa eine ältere Version des Plugins).
   on('ui.render', { component: 'StatusLine' }, async ($, e) => {
-    const { Box, Text } = $.ui.resolve(e)
+    const { Box } = $.ui.resolve(e)
 
-    if ((await read($, spacing)) === 'compact') {
-      return <Box />
-    }
-
-    return (
-      <Box>
-        <Text> </Text>
-      </Box>
-    )
+    return <Box />
   })
 }

@@ -22,7 +22,11 @@ const FARBE_TEXT = 'inactive'
 const SIGNATUR_VOR = 'made by '
 const SIGNATUR_NAME = 'forester.craft'
 const SIGNATUR_LAENGE = SIGNATUR_VOR.length + SIGNATUR_NAME.length
-const SIGNATUR_LINK = 'https://forestercraft.com' // nur der Name ist der Link
+// So viele Spalten ragt die Signatur über den Rand des Blocks hinaus, unter das [-] von Claude Code
+// (das sitzt nur auf der Linien-Zeile, die Zeile mit der Signatur ist frei). 5 = Breite des [-],
+// minus RAND bleibt 1 Zeichen Luft zum Fensterrand.
+const SIGNATUR_UEBERHANG = 4
+const SIGNATUR_LINK ='https://forestercraft.com' // nur der Name ist der Link
 const TRENNER = ' • '
 const RAND = 1 // Zeichen Rand zur Fensterbreite (rechts sitzt ohnehin das [-] von Claude Code)
 
@@ -303,15 +307,15 @@ async function zeileBauen($: EngineInterface, a: Ansicht): Promise<Zeile> {
     if (stufe.signatur && !a.zeigeSignatur) continue
     stuecke = bauen(stufe)
     mitSignatur = stufe.signatur
-    const bedarf = laenge(stuecke) + (stufe.signatur ? 2 + SIGNATUR_LAENGE : 0)
+    const bedarf = laenge(stuecke) + (stufe.signatur ? 2 + SIGNATUR_LAENGE - SIGNATUR_UEBERHANG : 0)
     if (bedarf <= platz) break
   }
 
   // Lücke aus Leerzeichen bis zum rechten Rand: mit Signatur steht sie ganz rechts,
   // ohne Signatur rückt das Zahnrad an ihre Stelle (die 2 Zeichen Luft davor entfallen dann)
   const luecke = mitSignatur
-    ? Math.max(2, platz - laenge(stuecke) - SIGNATUR_LAENGE)
-    : Math.max(1, platz - laenge(stuecke) + 2)
+    ? Math.max(2, platz - laenge(stuecke) - (SIGNATUR_LAENGE - SIGNATUR_UEBERHANG))
+    : Math.max(1, a.breite - PRAEFIX_LAENGE - laenge(stuecke))
 
   return { t, modellId, stuecke, mitSignatur, luecke }
 }
@@ -421,6 +425,14 @@ export const register: Register = on => {
     })
     const gruen = farbenAn ? FARBE_OK : FARBE_TEXT
 
+    // Trennlinie über der Zeile (wie beim Eingabefeld), darunter eine Leerzeile als Schutzraum.
+    // Sie ist die oberste Zeile des Blocks; das [-] von Claude Code sitzt an ihrem rechten Ende.
+    const trennlinie = (
+      <Text key="trennlinie" color={FARBE_TEXT}>
+        {'─'.repeat(Math.max(1, breite))}
+      </Text>
+    )
+
     // Pfeil ganz vorn: grün = ausgeklappt, grau = minimiert; Klick schaltet um
     const pfeil = (
       <Box key="pfeil" flexShrink={0}>
@@ -467,9 +479,12 @@ export const register: Register = on => {
     // Minimiert: ▸ Modell • 5h • Woche
     if (istMini) {
       return (
-        <Box flexWrap="nowrap">
-          {pfeil}
-          {stuecke.map((s, i) => stueckAnzeigen(s, `m${i}`))}
+        <Box flexDirection="column">
+          {trennlinie}
+          <Box flexWrap="nowrap" marginTop={1}>
+            {pfeil}
+            {stuecke.map((s, i) => stueckAnzeigen(s, `m${i}`))}
+          </Box>
         </Box>
       )
     }
@@ -563,12 +578,31 @@ export const register: Register = on => {
       ),
     )
 
+    const zahnrad = (
+      <Box key="zahnrad" flexShrink={0}>
+        <Text>{' '}</Text>
+        <Button
+          key="einstellungen"
+          label="Einstellungen"
+          plain
+          onPress={async () => {
+            await update($, isSettingsOpen, () => !istEinstellungenOffen)
+            await update($, isModelOpen, () => false)
+          }}
+        >
+          <Text color={FARBE_TEXT}>{`${ZAHNRAD} `}</Text>
+        </Button>
+      </Box>
+    )
+
     // Spalte, in der das ⚙ beginnt; die Einstellungen klappen bündig darüber auf
     const iconSpalte = PRAEFIX_LAENGE + laenge(stuecke) + luecke
     const einstellungenEinzug = Math.max(0, Math.min(iconSpalte, breite - listenBreite - RAND))
 
     return (
       <Box flexDirection="column">
+        {trennlinie}
+        <Text key="schutzraum">{' '}</Text>
         {istModellOffen &&
           MODELLE.map(m => {
             const istAktiv = m.muster.test(modellId)
@@ -644,27 +678,26 @@ export const register: Register = on => {
               <Text>{' '.repeat(luecke)}</Text>
             </Box>
           )}
-          <Box key="icons" flexShrink={0}>
-            <Text>{' '}</Text>
-            <Button
-              key="einstellungen"
-              label="Einstellungen"
-              plain
-              onPress={async () => {
-                await update($, isSettingsOpen, () => !istEinstellungenOffen)
-                await update($, isModelOpen, () => false)
-              }}
-            >
-              <Text color={FARBE_TEXT}>{`${ZAHNRAD} `}</Text>
-            </Button>
+          {/* Ohne Signatur: Platzhalter ohne Breite am Rand, das Zahnrad ragt wie die Signatur
+              unter das [-] und endet bündig mit ihm */}
+          <Box key="icons" flexShrink={0} {...(mitSignatur ? {} : { width: 0 })}>
+            {mitSignatur ? (
+              zahnrad
+            ) : (
+              <Box key="zahnrad-rand" position="absolute" right={-SIGNATUR_UEBERHANG}>
+                {zahnrad}
+              </Box>
+            )}
             {mitSignatur && <Text>{'  '}</Text>}
           </Box>
           {mitSignatur && (
-            <Box key="signatur" flexShrink={0}>
-              <Text color={FARBE_SIGNATUR}>
-                {SIGNATUR_VOR}
-                <Link href={SIGNATUR_LINK}>{SIGNATUR_NAME}</Link>
-              </Text>
+            <Box key="signatur" flexShrink={0} width={SIGNATUR_LAENGE - SIGNATUR_UEBERHANG}>
+              <Box position="absolute" right={-SIGNATUR_UEBERHANG}>
+                <Text color={FARBE_SIGNATUR}>
+                  {SIGNATUR_VOR}
+                  <Link href={SIGNATUR_LINK}>{SIGNATUR_NAME}</Link>
+                </Text>
+              </Box>
             </Box>
           )}
         </Box>

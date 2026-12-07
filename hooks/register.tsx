@@ -114,7 +114,7 @@ const lang = atom({ plugin: 'usage-status', key: 'lang' } as const, 'auto')
 const showSignature = atom({ plugin: 'usage-status', key: 'showSignature' } as const, true)
 const showContext = atom({ plugin: 'usage-status', key: 'showContext' } as const, true)
 const resetMode = atom({ plugin: 'usage-status', key: 'resetMode' } as const, 'time')
-const warnAt = atom({ plugin: 'usage-status', key: 'warnAt' } as const, 90)
+const warnAt = atom({ plugin: 'usage-status', key: 'warnAt' } as const, 80)
 const useColors = atom({ plugin: 'usage-status', key: 'useColors' } as const, true)
 const isModelOpen = atom({ plugin: 'usage-status', key: 'isModelOpen' } as const, false)
 const isSettingsOpen = atom({ plugin: 'usage-status', key: 'isSettingsOpen' } as const, false)
@@ -156,7 +156,7 @@ const restzeit = (iso: string | undefined) => {
   return `${rest}m`
 }
 
-type Stueck = { text: string; color?: string; modell?: true }
+type Stueck = { text: string; color?: string; modell?: true; limit?: true }
 type Stufe = { lang: boolean; reset: boolean; uhr: boolean; signatur: boolean; kontext: boolean }
 
 // Von ausführlich bis knapp; die erste Stufe, die in die Breite passt, gewinnt.
@@ -275,7 +275,7 @@ async function zeileBauen($: EngineInterface, a: Ansicht): Promise<Zeile> {
       }
       abschnitte.push([
         { text: `${f.name}: ` },
-        { text: `${Math.round(f.limit.percentUsed)} %`, color: farbe(f.limit.percentUsed) },
+        { text: `${Math.round(f.limit.percentUsed)} %`, color: farbe(f.limit.percentUsed), limit: true },
         ...(reset ? [{ text: reset }] : []),
       ])
     }
@@ -441,18 +441,35 @@ export const register: Register = on => {
       </Box>
     )
 
+    // Klick auf eine Limit-Prozentzahl öffnet die /usage-Seite
+    const stueckAnzeigen = (s: Stueck, key: string) =>
+      s.limit ? (
+        <Box key={key} flexShrink={0}>
+          <Button
+            key={`${key}-usage`}
+            label={s.text}
+            plain
+            onPress={() => {
+              void $.command.run({ command: 'usage' }).catch(() => {})
+            }}
+          >
+            <Text color={s.color}>{s.text}</Text>
+          </Button>
+        </Box>
+      ) : (
+        <Box key={key} flexShrink={0}>
+          <Text color={s.color ?? FARBE_TEXT} bold={s.text === TRENNER}>
+            {s.text}
+          </Text>
+        </Box>
+      )
+
     // Minimiert: ▸ Modell • 5h • Woche
     if (istMini) {
       return (
         <Box flexWrap="nowrap">
           {pfeil}
-          {stuecke.map((s, i) => (
-            <Box key={`m${i}`} flexShrink={0}>
-              <Text color={s.color ?? FARBE_TEXT} bold={s.text === TRENNER}>
-                {s.text}
-              </Text>
-            </Box>
-          ))}
+          {stuecke.map((s, i) => stueckAnzeigen(s, `m${i}`))}
         </Box>
       )
     }
@@ -620,13 +637,7 @@ export const register: Register = on => {
               )
             }
 
-            return (
-              <Box key={`s${i}`} flexShrink={0}>
-                <Text color={s.color ?? FARBE_TEXT} bold={s.text === TRENNER}>
-                  {s.text}
-                </Text>
-              </Box>
-            )
+            return stueckAnzeigen(s, `s${i}`)
           })}
           {luecke > 0 && (
             <Box key="luecke" flexShrink={0}>
@@ -661,7 +672,7 @@ export const register: Register = on => {
     )
   })
 
-  // Unter dem Eingabefeld: immer eine einzelne leere Zeile.
+  // Unter dem Eingabefeld: nichts (kompakt, ohne Leerzeilen).
   // Kein next(e): sonst zeichnet dort eine andere Statuszeile (etwa eine ältere Version des Plugins).
   on('ui.render', { component: 'StatusLine' }, async ($, e) => {
     const { Box } = $.ui.resolve(e)

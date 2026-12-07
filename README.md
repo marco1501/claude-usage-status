@@ -11,7 +11,7 @@ Eine Statuszeile für Claude Code, direkt über dem Eingabefeld. Sie zeigt dir a
 - **5-Stunden-Limit**: Auslastung des 5-Stunden-Limits, mit Uhrzeit des Resets
 - **Wochenlimit**: Auslastung des Wochenlimits, mit Tag und Uhrzeit des Resets
 
-Die Prozentzahlen sind pastellgrün (unter 70 %), -gelb (ab 70 %) und -rot (ab 90 %). Das Modell trägt die Farbe des 5-Stunden-Limits. Erreicht ein Limit die Warnschwelle (Standard 90 %), kommt einmalig eine kurze Meldung (pro Limit-Fenster, nicht bei jeder Antwort).
+Die Prozentzahlen sind pastellgrün (unter 70 %), -gelb (ab 70 %) und -rot (ab 90 %). Das Modell trägt die Farbe des 5-Stunden-Limits. Erreicht ein Limit die Warnschwelle (Standard 80 %), kommt einmalig eine kurze Meldung (pro Limit-Fenster, nicht bei jeder Antwort).
 
 Ist das Fenster schmal, wird die Zeile stufenweise kürzer (erst ohne Signatur, dann mit `5h` und `Woche`, zuletzt ohne Reset-Zeiten), statt umzubrechen.
 
@@ -40,6 +40,7 @@ Alles geht per Mausklick, deine Auswahl wird gemerkt (auch nach einem Neustart):
 | Klick auf | Was passiert |
 |---|---|
 | **▸** ganz vorn | Zeile minimieren auf `▸ Sonnet 5.5 • 5h: 9 % • Woche: 27 %` und wieder ausklappen (grün = ausgeklappt, grau = minimiert) |
+| **5h- oder Wochen-Prozentzahl** | öffnet direkt die `/usage`-Seite mit allen Limits |
 | **das Modell** | Liste nach oben: Fable 5.2 (kostenintensiv), Opus 5.5, Sonnet 5.5, Haiku 5.5. Ein Klick wechselt das Modell, ein Klick auf das aktuelle schließt die Liste nur. |
 | **⚙** | Einstellungen nach oben: **Sprache** (`auto`, `de`, `en`), **Signatur** (an/aus), **Kontext** (an/aus), **Reset** (Uhrzeit oder Countdown), **Warnung** (aus, 80, 90 oder 95 %) und **Farben** (an = Pastell, aus = alles grau) |
 | **forester.craft** | öffnet forestercraft.com |
@@ -70,4 +71,4 @@ Bei `auto` übernimmt das Plugin die Sprache aus deiner Claude-Code-Einstellung 
 
 ## Lizenz
 
-MIT
+MIT · forester.craft (Marco Förster)

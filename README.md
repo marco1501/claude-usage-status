@@ -33,6 +33,17 @@ claude plugin install usage-status --marketplace marco1501/claude-usage-status
 
 In der Desktop-App: Klick auf das **+** neben dem Eingabefeld, dann **Plugins**, **Add marketplace** mit `marco1501/claude-usage-status`, dann **Add plugin**.
 
+## Sprache / Language
+
+Die Zeile gibt es auf Deutsch und Englisch:
+
+```
+Modell: Sonnet 5.5 • Kontext: 9 % • 5-Stunden-Limit: 9 % (bis 19:10 Uhr) • Wochenlimit: 27 % (bis Do 22:00 Uhr)
+Model: Sonnet 5.5 • Context: 9 % • 5-hour limit: 9 % (until 19:10) • Weekly limit: 27 % (until Thu 22:00)
+```
+
+Standard ist `auto`: Das Plugin übernimmt die Sprache aus deiner Claude-Code-Einstellung `language` (steht dort „german" oder „deutsch", ist es Deutsch, sonst Englisch). Fehlt die Einstellung, nimmt es die Systemsprache. Festlegen kannst du es im Menü `/config` bei den Plugin-Einstellungen von `usage-status` (`auto`, `de` oder `en`).
+
 ## Bedienung
 
 - `/limits` blendet die Zeile aus und wieder ein.

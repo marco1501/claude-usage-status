@@ -3,8 +3,12 @@
 Eine Statuszeile für Claude Code, direkt über dem Eingabefeld. Sie zeigt dir auf einen Blick, wie viel du schon verbraucht hast, und du kannst per Klick das Modell wechseln:
 
 ```
+──────────────────────────────────────────────────────────────────────────────────────────────── [-]
+
 ▸ Modell: Sonnet 5.5 • Kontext: 9 % • 5-Stunden-Limit: 9 % (bis 19:10 Uhr) • Wochenlimit: 27 % (bis Do 22:00 Uhr)   ⚙   made by forester.craft
 ```
+
+Über der Zeile steht eine dezente Trennlinie wie beim Eingabefeld, darunter eine Leerzeile als Schutzraum nach oben. Das `[-]` zum Ausblenden zeichnet Claude Code selbst, es sitzt am rechten Ende der Linie. Die Signatur (oder, wenn sie aus ist, das ⚙) schließt bündig mit dem `[-]` ab.
 
 - **Modell**: das aktuell genutzte Modell
 - **Kontext**: wie voll das Kontextfenster der Session ist
@@ -64,7 +68,7 @@ Bei `auto` übernimmt das Plugin die Sprache aus deiner Claude-Code-Einstellung 
 
 - Die Limit-Werte gibt es nur mit einem Claude-Abo (Pro/Max). Mit API-Key steht dort „Limits: noch keine Daten". Sie erscheinen außerdem erst nach der ersten Antwort in einer Session.
 - Du brauchst eine aktuelle Claude-Code-Version, weil das Plugin die neue Plugin-API (`ui.render`) nutzt.
-- Unter dem Eingabefeld zeichnet das Plugin nur eine leere Zeile. Eine eigene `statusLine` aus deiner `settings.json` wird dadurch ausgeblendet. Die Leerzeilen oberhalb der Zeile setzt Claude Code selbst; sie lassen sich nicht entfernen.
+- Unter dem Eingabefeld zeichnet das Plugin nur eine leere Zeile. Eine eigene `statusLine` aus deiner `settings.json` wird dadurch ausgeblendet. Die Trennlinie und die Leerzeile über der Zeile gehören zum Block des Plugins; das `[-]` von Claude Code sitzt immer auf der obersten Zeile des Blocks, also auf der Trennlinie. Signatur und ⚙ ragen dafür etwas über den Rand des Blocks hinaus (`SIGNATUR_UEBERHANG` in `hooks/register.tsx`).
 - Der Countdown beim Reset zählt nicht live herunter, sondern aktualisiert sich, wenn die Zeile neu gezeichnet wird (z. B. nach einer Antwort).
 - Wie Symbole wie ⚙ und ▸ aussehen, hängt von der Schrift deines Terminals ab. In manchen Terminals sitzt die Markierung beim Darüberfahren leicht versetzt.
 - Farben, Signatur und die Modellliste (`MODELLE`) stehen oben in `hooks/register.tsx` (`FARBE_*`, `SIGNATUR_*`).

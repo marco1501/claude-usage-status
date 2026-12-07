@@ -1,0 +1,8 @@
+{
+  "name": "usage-statusline",
+  "version": "0.2.0",
+  "description": "Statuszeile mit Modell, Kontext, 5-Stunden-Limit und Wochenlimit; Prozentzahlen in Pastellfarben, ausblendbar per Befehl /limits.",
+  "author": { "name": "forester.craft" },
+  "license": "MIT",
+  "types": "./types/index.d.ts"
+}

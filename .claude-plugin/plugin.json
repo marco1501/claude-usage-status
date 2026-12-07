@@ -1,17 +1,8 @@
 {
   "name": "usage-status",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "User limits: 5 hours & week · made by forester.craft",
   "author": { "name": "forester.craft" },
   "license": "MIT",
-  "types": "./types/index.d.ts",
-  "userConfig": {
-    "language": {
-      "type": "string",
-      "title": "Language / Sprache",
-      "description": "auto follows the language of Claude Code, de = Deutsch, en = English",
-      "default": "auto",
-      "options": ["auto", "de", "en"]
-    }
-  }
+  "types": "./types/index.d.ts"
 }

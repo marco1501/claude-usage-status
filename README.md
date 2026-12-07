@@ -1,9 +1,9 @@
 # usage-status
 
-Eine Statuszeile für Claude Code, die dir auf einen Blick zeigt, wie viel du schon verbraucht hast:
+Eine Statuszeile für Claude Code, direkt über dem Eingabefeld. Sie zeigt dir auf einen Blick, wie viel du schon verbraucht hast, und du kannst per Klick das Modell wechseln:
 
 ```
-Modell: Sonnet 5.5 • Kontext: 9 % • 5-Stunden-Limit: 9 % (bis 19:10 Uhr) • Wochenlimit: 27 % (bis Do 22:00 Uhr)      made by forester.craft
+▸ Modell: Sonnet 5.5 • Kontext: 9 % • 5-Stunden-Limit: 9 % (bis 19:10 Uhr) • Wochenlimit: 27 % (bis Do 22:00 Uhr)   ⚙   made by forester.craft
 ```
 
 - **Modell**: das aktuell genutzte Modell
@@ -11,7 +11,7 @@ Modell: Sonnet 5.5 • Kontext: 9 % • 5-Stunden-Limit: 9 % (bis 19:10 Uhr) •
 - **5-Stunden-Limit**: Auslastung des 5-Stunden-Limits, mit Uhrzeit des Resets
 - **Wochenlimit**: Auslastung des Wochenlimits, mit Tag und Uhrzeit des Resets
 
-Die Prozentzahlen sind pastellgrün (unter 70 %), -gelb (ab 70 %) und -rot (ab 90 %). Das Modell trägt die Farbe des 5-Stunden-Limits. Alle Beschriftungen haben das Grau deines Themes.
+Die Prozentzahlen sind pastellgrün (unter 70 %), -gelb (ab 70 %) und -rot (ab 90 %). Das Modell trägt die Farbe des 5-Stunden-Limits. Erreicht ein Limit 90 %, kommt einmalig eine kurze Meldung (pro Limit-Fenster, nicht bei jeder Antwort).
 
 Ist das Fenster schmal, wird die Zeile stufenweise kürzer (erst ohne Signatur, dann mit `5h` und `Woche`, zuletzt ohne Reset-Zeiten), statt umzubrechen.
 
@@ -33,6 +33,21 @@ claude plugin install usage-status --marketplace marco1501/claude-usage-status
 
 In der Desktop-App: Klick auf das **+** neben dem Eingabefeld, dann **Plugins**, **Add marketplace** mit `marco1501/claude-usage-status`, dann **Add plugin**.
 
+## Bedienung
+
+Alles geht per Mausklick, deine Auswahl wird gemerkt (auch nach einem Neustart):
+
+| Klick auf | Was passiert |
+|---|---|
+| **▸** ganz vorn | Zeile minimieren auf `▸ Sonnet 5.5 • 5h: 9 % • Woche: 27 %` und wieder ausklappen (grün = ausgeklappt, grau = minimiert) |
+| **das Modell** | Liste nach oben: Opus, Sonnet, Haiku. Ein Klick wechselt das Modell, ein Klick auf das aktuelle schließt die Liste nur. |
+| **⚙** | Einstellungen nach oben: **Abstand** (`weit` mit Leerzeilen, `kompakt` ohne) und **Sprache** (`auto`, `de`, `en`) |
+| **forester.craft** | öffnet forestercraft.com |
+
+Der Befehl `/limits` minimiert die Zeile oder klappt sie wieder aus, wie der Klick auf ▸.
+
+**Wichtig beim Modellwechsel:** Jeder Klick auf ein anderes Modell nutzt den eingebauten Befehl `/model`. Der ändert nicht nur die laufende Session, sondern speichert das Modell auch als **Standard für neue Sessions**.
+
 ## Sprache / Language
 
 Die Zeile gibt es auf Deutsch und Englisch:
@@ -42,18 +57,15 @@ Modell: Sonnet 5.5 • Kontext: 9 % • 5-Stunden-Limit: 9 % (bis 19:10 Uhr) •
 Model: Sonnet 5.5 • Context: 9 % • 5-hour limit: 9 % (until 19:10) • Weekly limit: 27 % (until Thu 22:00)
 ```
 
-Standard ist `auto`: Das Plugin übernimmt die Sprache aus deiner Claude-Code-Einstellung `language` (steht dort „german" oder „deutsch", ist es Deutsch, sonst Englisch). Fehlt die Einstellung, nimmt es die Systemsprache. Festlegen kannst du es im Menü `/config` bei den Plugin-Einstellungen von `usage-status` (`auto`, `de` oder `en`).
-
-## Bedienung
-
-- `/limits` blendet die Zeile aus und wieder ein.
-- Anpassen kannst du Farben, Abstand und Signatur oben in `hooks/register.tsx` (`FARBE_*`, `ABSTAND_OBEN_UNTEN`, `SIGNATUR`).
+Bei `auto` übernimmt das Plugin die Sprache aus deiner Claude-Code-Einstellung `language` (steht dort „german" oder „deutsch", ist es Deutsch, sonst Englisch). Fehlt die Einstellung, nimmt es die Systemsprache. Umstellen kannst du es über das ⚙.
 
 ## Hinweise
 
 - Die Limit-Werte gibt es nur mit einem Claude-Abo (Pro/Max). Mit API-Key steht dort „Limits: noch keine Daten". Sie erscheinen außerdem erst nach der ersten Antwort in einer Session.
-- Du brauchst eine aktuelle Claude-Code-Version, weil das Plugin die neue Plugin-API (`ui.render` auf `StatusLine`) nutzt.
-- Hast du schon eine eigene `statusLine` in deiner `settings.json`, entferne sie, sonst konkurrieren zwei Zeilen.
+- Du brauchst eine aktuelle Claude-Code-Version, weil das Plugin die neue Plugin-API (`ui.render`) nutzt.
+- Unter dem Eingabefeld zeichnet das Plugin nichts (bei `weit` eine leere Zeile). Eine eigene `statusLine` aus deiner `settings.json` wird dadurch ausgeblendet.
+- Wie Symbole wie ⚙ und ▸ aussehen, hängt von der Schrift deines Terminals ab. In manchen Terminals sitzt die Markierung beim Darüberfahren leicht versetzt.
+- Farben, Signatur und Warnschwelle stehen oben in `hooks/register.tsx` (`FARBE_*`, `SIGNATUR_*`, `WARN_SCHWELLE`).
 
 ## Lizenz
 
